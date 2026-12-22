@@ -1,0 +1,33 @@
+FORMAT SAMPLE FOR THE PARSER TEST. Layout copies how CBIC chapter PDFs read after
+`pdftotext -layout`. The rates here are made up for the test: never import this file.
+
+                                     SECTION I
+                     LIVE ANIMALS; ANIMAL PRODUCTS
+                                     CHAPTER 1
+                                   Live animals
+NOTE :
+1.   This Chapter covers all live animals except:
+     (a) fish and crustaceans, molluscs and other aquatic invertebrates, of heading 0301, 0306, 0307 or 0308;
+
+Tariff Item      Description of goods                                  Unit        Rate of duty
+                                                                                   Standard       Preferential Areas
+(1)              (2)                                                   (3)         (4)            (5)
+0101             LIVE HORSES, ASSES, MULES AND HINNIES
+                 - Horses:
+0101 21 00       -- Pure-bred breeding animals                         u           30%            -
+0101 29          -- Other:
+0101 29 10       --- Horses for polo                                   u           30%            -
+0101 29 90       --- Other                                             u           30%            -
+0101 30          - Asses:
+0101 30 10       --- Pure-bred breeding animals                        u           Free           -
+0101 30 20       --- Livestock                                         u           30%            -
+0101 90 30       - Mules and hinnies, other than pure-bred animals     u           30%            20%
+                   kept for draught purposes
+0102             LIVE BOVINE ANIMALS
+0102 21 10       -- Pure-bred breeding animals of a very long description that wraps
+                    onto a second line before the rate columns
+                                                                       u           30%            -
+                                                                                                         12
+0102 29 90       -- Other                                              kg          20% or Rs. 30 per kg,    -
+                                                                                   whichever is higher
+0102 39 00       -- Other                                              kg          Rs. 1500 per kg   -

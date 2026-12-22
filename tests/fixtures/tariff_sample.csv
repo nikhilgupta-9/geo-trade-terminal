@@ -1,0 +1,5 @@
+tariff_item,description,unit,standard_rate,preferential_rate
+8517 13 00,Smartphones,u,20%,-
+8471.30.10,Personal computer (laptops),u,Free,-
+1234,Not a tariff item,u,10%,-
+8542 31 00,Processors and controllers,u,nonsense,-

@@ -1,0 +1,28 @@
+# WorldSignal web root (used when the document root is this public/ folder,
+# or after the deploy/public_html.htaccess rewrite sends requests here).
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Never serve dotfiles.
+    RewriteRule (^|/)\. - [F,L]
+
+    # API: everything under /api goes to the front controller.
+    RewriteRule ^api(/.*)?$ index.php [L,QSA]
+
+    # Built React app lives in /app/. Unknown paths inside it fall back to index.html
+    # so client-side routes work on refresh.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^app(/.*)?$ app/index.html [L]
+
+    # Site root opens the app.
+    RewriteRule ^$ /app/ [R=302,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

@@ -1,0 +1,80 @@
+# Tests for the WorldSignal foundation in worldsignal/. Runs only when files
+# there (or this workflow) change. It deploys nothing.
+name: WorldSignal CI
+
+on:
+  pull_request:
+    paths:
+      - 'worldsignal/**'
+      - '.github/workflows/worldsignal-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'worldsignal/**'
+      - '.github/workflows/worldsignal-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worldsignal-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: PHP ${{ matrix.php }} + MariaDB
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3']
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: ws_test
+          MARIADB_USER: ws
+          MARIADB_PASSWORD: ws_test_pw
+          MARIADB_ROOT_PASSWORD: root_test_pw
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    defaults:
+      run:
+        working-directory: worldsignal/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_mysql, mbstring, curl, json
+          coverage: none
+          tools: composer:v2
+      - run: composer validate --no-check-publish
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: PHPUnit (unit + integration, real MariaDB)
+        env:
+          WS_TEST_DB_HOST: 127.0.0.1
+          WS_TEST_DB_PORT: '3306'
+          WS_TEST_DB_DATABASE: ws_test
+          WS_TEST_DB_USERNAME: ws
+          WS_TEST_DB_PASSWORD: ws_test_pw
+        run: vendor/bin/phpunit
+
+  frontend:
+    name: React build + Vitest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worldsignal/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: worldsignal/frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../includes/asset.php';
+
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/helpers.php';
 require_once __DIR__ . '/../includes/auth.php';
@@ -15,8 +17,8 @@ $csrfToken = csrf_token();
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin — Global Trade Terminal</title>
-<script src="/assets/js/theme.js"></script>
-<link rel="stylesheet" href="/assets/css/terminal.css">
+<script src="<?= htmlspecialchars(asset_url('/assets/js/theme.js')) ?>"></script>
+<link rel="stylesheet" href="<?= htmlspecialchars(asset_url('/assets/css/terminal.css')) ?>">
 <meta name="csrf-token" content="<?= h($csrfToken) ?>">
 </head>
 <body>
@@ -44,6 +46,6 @@ $csrfToken = csrf_token();
     <div id="gt-admin-content" class="gt-loading">Loading…</div>
   </div>
 
-  <script src="/assets/js/admin.js"></script>
+  <script src="<?= htmlspecialchars(asset_url('/assets/js/admin.js')) ?>"></script>
 </body>
 </html>

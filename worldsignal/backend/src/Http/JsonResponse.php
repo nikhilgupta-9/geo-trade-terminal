@@ -20,6 +20,9 @@ final class JsonResponse
      * @param array<string, mixed>  $payload
      * @param array<string, string> $headers
      */
+    /** @var list<array{name: string, value: string, expires: int, path: string, secure: bool, httponly: bool, samesite: string}> */
+    private array $cookies = [];
+
     public function __construct(
         private int $status,
         private array $payload,
@@ -73,6 +76,32 @@ final class JsonResponse
         return $copy;
     }
 
+    /**
+     * Adds a Set-Cookie. $expires is a Unix timestamp; 0 means a browser-session cookie,
+     * a time in the past deletes the cookie.
+     */
+    public function withCookie(string $name, string $value, int $expires, bool $secure, bool $httpOnly = true, string $sameSite = 'Lax', string $path = '/'): self
+    {
+        $copy = clone $this;
+        $copy->cookies[] = [
+            'name' => $name,
+            'value' => $value,
+            'expires' => $expires,
+            'path' => $path,
+            'secure' => $secure,
+            'httponly' => $httpOnly,
+            'samesite' => $sameSite,
+        ];
+
+        return $copy;
+    }
+
+    /** @return list<array{name: string, value: string, expires: int, path: string, secure: bool, httponly: bool, samesite: string}> */
+    public function cookies(): array
+    {
+        return $this->cookies;
+    }
+
     public function withMeta(string $key, mixed $value): self
     {
         $copy = clone $this;
@@ -112,6 +141,15 @@ final class JsonResponse
             header('Content-Type: application/json; charset=utf-8');
             foreach ($this->headers as $name => $value) {
                 header($name . ': ' . $value);
+            }
+            foreach ($this->cookies as $c) {
+                setcookie($c['name'], $c['value'], [
+                    'expires' => $c['expires'],
+                    'path' => $c['path'],
+                    'secure' => $c['secure'],
+                    'httponly' => $c['httponly'],
+                    'samesite' => $c['samesite'],
+                ]);
             }
         }
         if ($withBody) {

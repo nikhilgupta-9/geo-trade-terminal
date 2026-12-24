@@ -71,7 +71,7 @@ final class DatabaseIntegrationTest extends ServerTestCase
         if ($env === null) {
             self::markTestSkipped('No test database configured.');
         }
-        $this->startServer(['APP_ENV' => 'staging'] + $env);
+        $this->startServer(['APP_ENV' => 'staging', 'APP_URL' => 'https://staging.worldsignal.test'] + $env);
 
         $res = $this->request('GET', '/api/v1/health');
 

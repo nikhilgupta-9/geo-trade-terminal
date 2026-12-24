@@ -2,7 +2,7 @@
 
 Global Export & Geopolitical Intelligence: a SaaS for exporters, built for Hostinger Business shared hosting.
 
-**Status: Phase 1 (project foundation).** This folder has the platform skeleton only: a PHP REST API with routing, PDO, environment loading, a standard JSON response format, logging and error handling, and a React + Vite + Tailwind frontend that talks to it. **No business modules yet** (no accounts, products, trade data, AI).
+**Status: Phase 2 (database and authentication).** Phase 1 gave the platform skeleton (PHP REST API with routing, PDO, environment loading, standard JSON responses, logging, error handling; React + Vite + Tailwind frontend). Phase 2 adds CLI migrations and development seeders, users, companies and `company_users` with roles, secure password hashing, sign-up, login and logout, database-backed sessions, CSRF and origin protection, authorization middleware and company-level data isolation. See [docs/AUTH.md](docs/AUTH.md). **No business modules yet** (no products, trade data, AI).
 
 The architecture and the phased plan are in the planning documents (`docs/worldsignal/` on the planning branch, PR #6).
 
@@ -11,6 +11,8 @@ The architecture and the phased plan are in the planning documents (`docs/worlds
 ```
 worldsignal/
 ├── backend/            PHP 8.2+ API (no framework)
+│   ├── bin/            migrate.php, seed.php (CLI only)
+│   ├── database/       migrations/ (numbered SQL), seeders/ (development fixtures)
 │   ├── bootstrap.php   autoloading
 │   ├── routes/api.php  route table
 │   ├── src/
@@ -21,8 +23,12 @@ worldsignal/
 │   │   ├── Middleware/ request id, security headers, access log, error handling, JSON body
 │   │   ├── Errors/     HttpException family, ErrorHandler
 │   │   ├── Logging/    JSON-lines file logger with secret redaction
-│   │   ├── Database/   PDO wrapper (prepared statements only)
-│   │   └── Controllers/ HealthController, MetaController
+│   │   ├── Database/   PDO wrapper (prepared statements only), Migrations/
+│   │   ├── Auth/       users, sessions, sign-up and login
+│   │   ├── Workspace/  companies, company_users, roles, member rules
+│   │   ├── Security/   password hashing and policy, rate limiter, audit log
+│   │   ├── Validation/ input validator
+│   │   └── Controllers/ Health, Meta, Auth, Me, Company
 │   └── tests/          PHPUnit: Unit/ and Integration/
 ├── frontend/           React 18 + Vite 6 + Tailwind 4 (JavaScript)
 ├── public/             the only web root: index.php front controller, .htaccess, built app in app/
@@ -41,6 +47,7 @@ While it lives inside `geo-trade-terminal`, `worldsignal/.htaccess` blocks all w
 |---|---|---|
 | GET | `/api/v1/health` | `ok` or `unavailable` per check (database). 503 when degraded. No internals. |
 | GET | `/api/v1/meta` | App name, version, API version, environment, server time. |
+| … | `/api/v1/auth/*`, `/api/v1/me/*`, `/api/v1/company*` | Sign-up, login, sessions, workspace and members: see [docs/AUTH.md](docs/AUTH.md). |
 
 ## Response format
 

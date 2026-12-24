@@ -32,6 +32,11 @@ final class Config
         public readonly int $dbTimeoutSeconds,
         public readonly string $logPath,
         public readonly string $logLevel,
+        public readonly string $appUrl,
+        public readonly string $sessionCookie,
+        public readonly int $sessionIdleMinutes,
+        public readonly int $sessionAbsoluteHours,
+        public readonly bool $sessionSecureCookie,
     ) {
     }
 
@@ -62,6 +67,26 @@ final class Config
             throw new RuntimeException('APP_TIMEZONE is not a valid timezone identifier.');
         }
 
+        $appUrl = rtrim($env->string('APP_URL', '') ?? '', '/');
+        if ($appUrl !== '' && ! preg_match('#^https?://[^/\s]+$#', $appUrl)) {
+            throw new RuntimeException('APP_URL must be a scheme and host only, e.g. https://app.example.com.');
+        }
+
+        if ($appUrl === '' && in_array($appEnv, ['staging', 'production'], true)) {
+            throw new RuntimeException('APP_URL must be set on staging and production.');
+        }
+
+        $cookie = $env->string('SESSION_COOKIE', 'ws_session') ?? 'ws_session';
+        if (! preg_match('/^[A-Za-z0-9_-]{1,40}$/', $cookie)) {
+            throw new RuntimeException('SESSION_COOKIE may contain only letters, digits, - and _.');
+        }
+
+        $secureDefault = in_array($appEnv, ['staging', 'production'], true);
+        $secureCookie = $env->bool('SESSION_SECURE_COOKIE', $secureDefault);
+        if ($secureDefault && ! $secureCookie) {
+            throw new RuntimeException('SESSION_SECURE_COOKIE cannot be false on staging or production.');
+        }
+
         return new self(
             appName: $env->string('APP_NAME', 'WorldSignal') ?? 'WorldSignal',
             appEnv: $appEnv,
@@ -78,6 +103,11 @@ final class Config
             dbTimeoutSeconds: $env->int('DB_TIMEOUT_SECONDS', 5),
             logPath: $env->string('LOG_PATH', '') ?: $storage . '/logs',
             logLevel: $logLevel,
+            appUrl: $appUrl,
+            sessionCookie: $cookie,
+            sessionIdleMinutes: max(5, $env->int('SESSION_IDLE_MINUTES', 120)),
+            sessionAbsoluteHours: max(1, $env->int('SESSION_ABSOLUTE_HOURS', 168)),
+            sessionSecureCookie: $secureCookie,
         );
     }
 

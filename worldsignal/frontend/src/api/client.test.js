@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, apiRequest } from './client.js';
+import { ApiError, apiRequest, getCsrfToken, setCsrfToken } from './client.js';
 
 function fakeResponse({ status = 200, body, headers = {} }) {
   return {
@@ -73,5 +73,18 @@ describe('apiRequest', () => {
     const fetchImpl = vi.fn().mockRejectedValue(abort);
 
     await expect(apiRequest('/meta', { fetchImpl })).rejects.toBe(abort);
+  });
+
+  it('sends the session CSRF token on state-changing requests only', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(fakeResponse({ body: { success: true, data: {}, meta: {} } }));
+    setCsrfToken('t'.repeat(64));
+
+    await apiRequest('/company', { fetchImpl });
+    await apiRequest('/company', { method: 'PATCH', body: { name: 'X' }, fetchImpl });
+
+    expect(fetchImpl.mock.calls[0][1].headers['X-CSRF-Token']).toBeUndefined();
+    expect(fetchImpl.mock.calls[1][1].headers['X-CSRF-Token']).toBe('t'.repeat(64));
+    setCsrfToken(null);
+    expect(getCsrfToken()).toBeNull();
   });
 });

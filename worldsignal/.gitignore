@@ -6,3 +6,6 @@ frontend/node_modules/
 frontend/coverage/
 public/app/
 *.log
+
+# The GTT root .gitignore ignores every "database/" folder; WorldSignal keeps its migrations and seeders there.
+!/backend/database/

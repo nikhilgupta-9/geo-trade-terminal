@@ -1,4 +1,4 @@
-/* GeoTrade Terminal — public report feed + detail page rendering.
+/* Global Trade Terminal — public report feed + detail page rendering.
    Vanilla JS, no build step, no framework — fetch() against the ajax/
    JSON endpoints and render into the DOM directly. */
 
@@ -96,7 +96,7 @@ async function loadReportDetail() {
     try {
         const { report: r } = await fetchJson(`/ajax/report.php?id=${encodeURIComponent(id)}`);
 
-        document.title = `${r.headline} — GeoTrade Terminal`;
+        document.title = `${r.headline} — Global Trade Terminal`;
 
         const industryHtml = r.industry_impacts.map((i) => `
             <div class="gt-industry-row">
@@ -107,94 +107,80 @@ async function loadReportDetail() {
             </div>
         `).join('') || '<div class="gt-empty">No industry-level detail yet.</div>';
 
-        const companyHtml = r.company_impacts.map((c, idx) => {
-            const metrics = c.financial_metrics || {};
-            let metricsText = Object.entries(metrics).map(([k, v]) => `${k.replace(/_/g, ' ').toUpperCase()}: ${v}`).join(' • ');
-
+        const companyHtml = r.company_impacts.map((c) => {
+            const metrics = Object.entries(c.financial_metrics || {});
+            const isGainer = c.direction === 'gainer';
             return `
-            <div class="gt-company-card expanded" id="company-${idx}">
-                <div class="gt-company-card__head" onclick="document.getElementById('company-${idx}').classList.toggle('expanded')">
-                    <span class="gt-badge gt-badge--${c.direction}">${escapeHtml(DIRECTION_LABELS[c.direction] || c.direction)}</span>
+            <div class="gt-company-card gt-company-card--${isGainer ? 'gainer' : 'loser'}">
+                <div class="gt-company-card__head">
                     <span class="gt-company-card__name">${escapeHtml(c.company_name)}</span>
                     ${c.ticker ? `<span class="gt-company-card__ticker">${escapeHtml(c.ticker)}</span>` : ''}
-                    <span class="gt-text-dim" style="font-size:12px;">${escapeHtml(c.country)} ${c.market_cap ? '• Cap: ' + escapeHtml(c.market_cap) : ''}</span>
+                    <span class="gt-badge gt-badge--${escapeHtml(c.direction)}">${escapeHtml(DIRECTION_LABELS[c.direction] || c.direction)}</span>
                 </div>
-                ${c.overview ? `<p style="font-size:12px;color:var(--gt-text-dim);margin:6px 0 10px;">${escapeHtml(c.overview)}</p>` : ''}
-                <p class="gt-company-card__rationale">${escapeHtml(c.rationale)}</p>
-                ${metricsText ? `<div style="font-family:var(--gt-font-mono);font-size:11px;color:var(--gt-accent);margin-bottom:8px;">${escapeHtml(metricsText)}</div>` : ''}
-                <div class="gt-company-card__detail">
-                    ${c.recent_activity.length ? `<strong style="font-size:12px;color:var(--gt-text-dim);">Historical Multi-Year Activity Track Record</strong>` + c.recent_activity.map((a) => `
-                        <div class="gt-activity-item"><span class="gt-activity-item__period">${escapeHtml(a.period)}</span>${escapeHtml(a.note)}</div>
-                    `).join('') : '<div class="gt-activity-item">No historical activity notes on file.</div>'}
-                </div>
-            </div>
-            `;
-        }).join('') || '<div class="gt-empty">No company-level detail yet.</div>';
+                <div class="gt-company-card__meta">${[c.country, c.market_cap ? `Market cap ${c.market_cap}` : ''].filter(Boolean).map(escapeHtml).join(' · ')}</div>
+                ${c.overview ? `<p class="gt-company-card__rationale">${escapeHtml(c.overview)}</p>` : ''}
+                <p class="gt-company-card__rationale" style="color:var(--gt-text)">${escapeHtml(c.rationale)}</p>
+                ${metrics.length ? `<div class="gt-figures" style="margin-top:12px">${metrics.map(([k, v]) => `
+                    <div class="gt-figure"><div class="gt-figure__label">${escapeHtml(k.replace(/_/g, ' ').replace(/^\w/, (m) => m.toUpperCase()))}</div><div class="gt-figure__value">${escapeHtml(String(v))}</div></div>`).join('')}</div>` : ''}
+                ${(c.recent_activity || []).length ? `<div style="margin-top:12px"><div class="gt-block__label">Track record</div>${c.recent_activity.map((a) => `
+                    <div class="gt-activity-item"><span class="gt-activity-item__period">${escapeHtml(a.period)}</span>${escapeHtml(a.note)}</div>`).join('')}</div>` : ''}
+            </div>`;
+        }).join('') || '<div class="gt-empty">No company detail yet.</div>';
 
-        const resourcesHtml = (r.event.resources_affected || []).length > 0
-            ? `<div style="margin-top:10px;"><strong style="font-size:11px;color:var(--gt-text-dim);">Affected Commodities / Resources:</strong> ` +
-              r.event.resources_affected.map(res => `<span class="gt-badge" style="background:#2d2105;border:1px solid #78350f;color:#fbbf24;margin-right:6px;">⚡ ${escapeHtml(res)}</span>`).join('') +
-              `</div>`
-            : '';
-
-        const scenariosHtml = r.event.scenarios && r.event.scenarios.scenario_alpha ? `
-            <div class="gt-card" style="margin-bottom:20px;border:1px solid #00D2FF;">
-                <h2 style="margin-top:0;font-size:14px;color:#00D2FF;">Predictive Scenario Radar</h2>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                    <div style="background:#0F141C;padding:12px;border:1px solid #1E2633;border-radius:4px;">
-                        <span class="gt-badge gt-badge--gainer">Scenario Alpha (${escapeHtml(r.event.scenarios.scenario_alpha.probability)})</span>
-                        <div style="font-weight:700;margin:6px 0;">${escapeHtml(r.event.scenarios.scenario_alpha.name)}</div>
-                        <p style="font-size:12px;color:#94a3b8;">${escapeHtml(r.event.scenarios.scenario_alpha.summary)}</p>
-                        <div style="font-size:11px;color:#fbbf24;margin-top:6px;"><strong>Capital Flow:</strong> ${escapeHtml(r.event.scenarios.scenario_alpha.capital_flow)}</div>
-                    </div>
-                    <div style="background:#0F141C;padding:12px;border:1px solid #1E2633;border-radius:4px;">
-                        <span class="gt-badge gt-badge--mixed">Scenario Beta (${escapeHtml(r.event.scenarios.scenario_beta.probability)})</span>
-                        <div style="font-weight:700;margin:6px 0;">${escapeHtml(r.event.scenarios.scenario_beta.name)}</div>
-                        <p style="font-size:12px;color:#94a3b8;">${escapeHtml(r.event.scenarios.scenario_beta.summary)}</p>
-                        <div style="font-size:11px;color:#fbbf24;margin-top:6px;"><strong>Capital Flow:</strong> ${escapeHtml(r.event.scenarios.scenario_beta.capital_flow)}</div>
-                    </div>
-                </div>
-            </div>
-        ` : '';
+        const resources = r.event.resources_affected || [];
+        const sc = r.event.scenarios;
+        const scenarioCard = (s, label) => `
+            <div class="gt-scenario" style="cursor:default">
+                <div class="gt-story__meta"><span>${label}</span></div>
+                <div class="gt-scenario__prob">${escapeHtml(s.probability)}</div>
+                <h3 class="gt-scenario__name">${escapeHtml(s.name)}</h3>
+                <p class="gt-scenario__text">${escapeHtml(s.summary)}</p>
+                ${s.capital_flow ? `<p class="gt-scenario__text" style="margin:0">${escapeHtml(s.capital_flow)}</p>` : ''}
+            </div>`;
+        const scenariosHtml = sc && sc.scenario_alpha && sc.scenario_beta ? `
+            <section class="gt-block">
+                <div class="gt-section-head"><h2>Scenarios</h2></div>
+                <div class="gt-cols-2">${scenarioCard(sc.scenario_alpha, 'Scenario A')}${scenarioCard(sc.scenario_beta, 'Scenario B')}</div>
+            </section>` : '';
 
         container.innerHTML = `
-            <a class="gt-back-link" href="/">&larr; Back to Terminal</a>
-            <div class="gt-page__header">
-                <div class="gt-report-card__meta" style="margin-bottom:12px;">
-                    <span class="gt-badge">${escapeHtml(CATEGORY_LABELS[r.event.category] || r.event.category)}</span>
-                    <span class="gt-badge gt-badge--timing-${r.event.timing}">${r.event.timing}</span>
-                    <span class="gt-report-card__date tabular">${fmtDate(r.published_at)}</span>
-                </div>
+            <a class="gt-back-link" href="./">← All events</a>
+            <header class="gt-page__header">
+                <div class="gt-article__kicker">${escapeHtml(CATEGORY_LABELS[r.event.category] || r.event.category)}</div>
                 <h1 class="gt-page__title">${escapeHtml(r.headline)}</h1>
-                <p class="gt-page__subtitle">${escapeHtml(r.event.title)} — ${escapeHtml((r.event.countries || []).join(', '))}</p>
-                ${resourcesHtml}
+                <p class="gt-page__subtitle">${escapeHtml(r.event.title)}</p>
+                <div class="gt-article__meta" style="margin:10px 0 0">${escapeHtml((r.event.countries || []).join(', '))}${r.published_at ? ` · <span class="tabular">${fmtDate(r.published_at)}</span>` : ''}</div>
+            </header>
+
+            <div class="gt-market-banner gt-market-banner--${escapeHtml(r.market_stance)}">
+                <div class="gt-market-banner__label">Market reading: ${escapeHtml(STANCE_LABELS[r.market_stance] || r.market_stance)}</div>
+                <p class="gt-market-banner__summary">${escapeHtml(r.market_summary)}</p>
+                ${r.market_flow_note ? `<p class="gt-market-banner__flow"><strong>Where money is moving:</strong> ${escapeHtml(r.market_flow_note)}</p>` : ''}
             </div>
 
-            <div class="gt-market-banner gt-market-banner--${r.market_stance}">
-                <div class="gt-market-banner__label">Market Direction // ${escapeHtml(STANCE_LABELS[r.market_stance] || r.market_stance)}</div>
-                <p class="gt-market-banner__summary">${escapeHtml(r.market_summary)}</p>
-                <p class="gt-market-banner__flow"><strong>Capital Flow Vector:</strong> ${escapeHtml(r.market_flow_note)}</p>
-            </div>
+            ${resources.length ? `<section class="gt-block"><h2 class="gt-block__label">Goods affected</h2><div class="gt-tags">${resources.map((x) => `<span class="gt-tag">${escapeHtml(x)}</span>`).join('')}</div></section>` : ''}
 
             ${scenariosHtml}
 
-            <div class="gt-card" style="margin-bottom:20px;">
-                <h2 style="margin-top:0;font-size:14px;">Event background</h2>
-                <p style="color:var(--gt-text-dim);">${escapeHtml(r.event.summary)}</p>
-            </div>
+            <section class="gt-block">
+                <div class="gt-section-head"><h2>What happened</h2></div>
+                <p style="margin:0">${escapeHtml(r.event.summary)}</p>
+            </section>
 
-            <div class="gt-card" style="margin-bottom:20px;">
-                <h2 style="margin-top:0;font-size:14px;">Industry transmission mechanisms</h2>
+            <section class="gt-block">
+                <div class="gt-section-head"><h2>Sectors hit</h2></div>
                 ${industryHtml}
-            </div>
+            </section>
 
-            <div class="gt-card">
-                <h2 style="margin-top:0;font-size:14px;">Corporate impact ledger</h2>
+            <section class="gt-block">
+                <div class="gt-section-head"><h2>Companies affected</h2></div>
                 ${companyHtml}
-            </div>
+            </section>
+
+            <p class="gt-faint" style="font-size:13px">For information only, not investment advice.</p>
         `;
     } catch (e) {
-        container.innerHTML = `<div class="gt-alert gt-alert--error">Could not load report: ${escapeHtml(e.message)}</div>`;
+        container.innerHTML = `<div class="gt-alert gt-alert--error">The report could not be loaded. Please try again in a few minutes.</div>`;
     }
 }
 

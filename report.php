@@ -17,20 +17,22 @@ try {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vectis Intelligence Dossier — GeoTrade Terminal</title>
+<title>Report | Global Trade Terminal</title>
+<script src="assets/js/theme.js"></script>
 <link rel="stylesheet" href="assets/css/terminal.css">
 </head>
 <body>
-  <div class="gt-topbar">
-    <div class="gt-topbar__brand"><span class="dot"></span> VECTIS // GEO TRADE TERMINAL</div>
+  <header class="gt-topbar">
+    <a class="gt-topbar__brand" href="./"><span class="gt-mark">GTT</span><span>Global Trade Terminal</span></a>
     <div class="gt-topbar__nav">
-      <a href="/" class="active">&larr; Main Terminal</a>
-      <a href="/admin/login.php">Admin</a>
+      <a href="./">All events</a>
+      <a href="app/" class="gt-hide-sm">Duty calculator</a>
+      <button type="button" class="gt-icon-btn" id="theme-toggle" aria-label="Switch light or dark mode">◐</button>
     </div>
-  </div>
+  </header>
 
   <div class="gt-page gt-page--wide">
-    <div id="gt-report-detail" class="gt-loading">Loading intelligence dossier…</div>
+    <div id="gt-report-detail" class="gt-loading">Loading the report…</div>
   </div>
 
   <script src="assets/js/public.js"></script>

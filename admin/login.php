@@ -37,12 +37,13 @@ $csrfToken = csrf_token();
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin Login — GeoTrade Terminal</title>
+<title>Admin Login — Global Trade Terminal</title>
+<script src="/assets/js/theme.js"></script>
 <link rel="stylesheet" href="/assets/css/terminal.css">
 </head>
 <body class="gt-centered">
   <div class="gt-card gt-card--narrow">
-    <h1 class="gt-card__title">GeoTrade Terminal</h1>
+    <h1 class="gt-card__title">Global Trade Terminal</h1>
     <p class="gt-card__subtitle">Admin sign in</p>
 
     <?php if ($error): ?>

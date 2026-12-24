@@ -14,18 +14,20 @@ $csrfToken = csrf_token();
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Review Report — GeoTrade Terminal Admin</title>
+<title>Review Report — Global Trade Terminal Admin</title>
+<script src="/assets/js/theme.js"></script>
 <link rel="stylesheet" href="/assets/css/terminal.css">
 <meta name="csrf-token" content="<?= h($csrfToken) ?>">
 </head>
 <body>
-  <div class="gt-topbar">
-    <div class="gt-topbar__brand"><span class="dot"></span> GEOTRADE TERMINAL — ADMIN</div>
+  <header class="gt-topbar">
+    <a class="gt-topbar__brand" href="/"><span class="gt-mark">GTT</span><span>Global Trade Terminal · Admin</span></a>
     <div class="gt-topbar__nav">
-      <a href="/admin/index.php">Review Queue</a>
+      <a href="/" target="_blank">View public site</a>
       <a href="/admin/logout.php">Sign out</a>
+      <button type="button" class="gt-icon-btn" id="theme-toggle" aria-label="Switch light or dark mode">◐</button>
     </div>
-  </div>
+  </header>
 
   <div class="gt-page">
     <div id="gt-admin-report-detail" class="gt-loading">Loading…</div>

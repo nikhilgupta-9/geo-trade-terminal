@@ -1,4 +1,4 @@
-/* GeoTrade Terminal — admin review queue + report review panel. Vanilla JS. */
+/* Global Trade Terminal — admin review queue + report review panel. Vanilla JS. */
 
 const CATEGORY_LABELS = {
     war_conflict: 'War / Conflict', sanctions_peace_deal: 'Sanctions / Peace Deal', election: 'Election',
@@ -158,7 +158,7 @@ async function initAdminReportDetail() {
     }
 
     function renderDetail(r) {
-        document.title = `${r.headline} — Review — GeoTrade Terminal Admin`;
+        document.title = `${r.headline} — Review — Global Trade Terminal Admin`;
 
         const industryHtml = r.industry_impacts.map((i) => `
             <div class="gt-industry-row">

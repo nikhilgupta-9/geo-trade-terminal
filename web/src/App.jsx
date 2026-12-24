@@ -39,10 +39,10 @@ export default function App() {
   return (
     <div className="shell">
       <header className="topbar">
-        <div className="brand">
+        <a className="brand" href="../">
           <span className="brand-mark">GTT</span>
           <span className="brand-name">Global Trade Terminal</span>
-        </div>
+        </a>
         <button type="button" className="icon-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
           {theme === 'dark' ? '☀' : '☾'}
         </button>

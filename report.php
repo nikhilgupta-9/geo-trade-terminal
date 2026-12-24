@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/includes/asset.php';
+
 /**
  * Public report detail page — rendered client-side against /ajax/report.php?id=
  */
@@ -18,8 +20,8 @@ try {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Report | Global Trade Terminal</title>
-<script src="assets/js/theme.js"></script>
-<link rel="stylesheet" href="assets/css/terminal.css">
+<script src="<?= htmlspecialchars(asset_url('assets/js/theme.js')) ?>"></script>
+<link rel="stylesheet" href="<?= htmlspecialchars(asset_url('assets/css/terminal.css')) ?>">
 </head>
 <body>
   <header class="gt-topbar">
@@ -35,6 +37,6 @@ try {
     <div id="gt-report-detail" class="gt-loading">Loading the report…</div>
   </div>
 
-  <script src="assets/js/public.js"></script>
+  <script src="<?= htmlspecialchars(asset_url('assets/js/public.js')) ?>"></script>
 </body>
 </html>

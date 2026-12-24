@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/includes/asset.php';
+
 /**
  * Global Trade Terminal: home page.
  * Global risk feed, winners and losers, the UP 2027 outlook and published
@@ -33,7 +35,7 @@ try {
       document.documentElement.dataset.theme = t;
     })();
   </script>
-  <link rel="stylesheet" href="assets/css/terminal.css">
+  <link rel="stylesheet" href="<?= htmlspecialchars(asset_url('assets/css/terminal.css')) ?>">
 </head>
 <body>
 
@@ -180,6 +182,6 @@ try {
     <div id="company-drawer-content"></div>
   </aside>
 
-  <script src="assets/js/terminal-app.js"></script>
+  <script src="<?= htmlspecialchars(asset_url('assets/js/terminal-app.js')) ?>"></script>
 </body>
 </html>

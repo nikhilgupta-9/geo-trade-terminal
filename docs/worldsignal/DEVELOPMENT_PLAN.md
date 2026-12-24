@@ -1,100 +1,166 @@
 # WorldSignal: Development plan
 
-**Status:** proposal for review, 24 Dec 2026. Nothing will be implemented until Nike approves.
+**Status:** proposal for review, updated 24 Dec 2026 to follow Nike's 10-phase roadmap (Phase 0 to Phase 9). Nothing will be implemented until Nike approves each phase.
 
-This covers items 9 and 10 of the initial task (phased roadmap; risks, unknowns and decisions) and the recommended first milestone.
+This covers items 9 and 10 of the initial task (phased roadmap; risks, unknowns and decisions), the Phase 0 audit results and the recommended next step.
 
 ## 1. Working method (every phase)
 
 1. State the objective and the files to create or change.
 2. Implement only that phase, on a branch, as small PRs.
-3. Add tests (PHPUnit for backend: unit + integration against a real MySQL; Vitest for frontend; recorded HTTP fixtures for adapters, clearly labelled).
+3. Add tests (PHPUnit for backend: unit + integration against a real MySQL/MariaDB; Vitest for frontend; recorded HTTP fixtures for adapters, clearly labelled).
 4. Run the tests and report the results in the PR.
 5. Update the docs in `docs/`.
 6. List remaining issues.
-7. Wait for approval before the next major phase. Nothing is merged or deployed without Nike's yes.
+7. Wait for approval before the next phase. Nothing is merged or deployed without Nike's yes.
 
 Mock data lives only in `backend/database/fixtures/` and `backend/tests/fixtures/`, each file headed "DEVELOPMENT FIXTURE – NOT REAL DATA". Production seeders contain only reference data with a source.
 
-Size labels: S (a few days of focused work), M (one to two weeks), L (more than two weeks). These are rough sizes, not promises.
+Size labels: S (a few days of focused work), M (one to two weeks), L (more than two weeks). Rough sizes, not promises.
 
-## 2. Phased roadmap
+## 2. Phase 0 audit results (24 Dec 2026)
 
-| Phase | Objective | Main deliverables | Exit test | Size |
+Read-only checks of the Hostinger account through the Hostinger connector, plus the repository review in [ARCHITECTURE.md §1](ARCHITECTURE.md#1-existing-repository-assessment). Nothing was changed on the server.
+
+### 2.1 PHP (website `tradeterminal.nikhilworks.com`)
+
+| Item | Found | Meaning for WorldSignal |
+|---|---|---|
+| PHP version (web) | **8.3.38**; 7.3 to 8.5 selectable | Target PHP 8.3 (spec says 8.2+). Code stays 8.2-compatible. |
+| `max_execution_time` | default 300 s, plan maximum 360 s | Cron jobs can run longer than first assumed; keep a 45–120 s budget anyway so runs stay polite to the ~28 other sites on the account. |
+| `memory_limit` | default 512M, maximum 2048M | Enough for batch JSON parsing; stream large payloads anyway. |
+| `disable_functions` | `exec`, `shell_exec`, `system`, `passthru`, `proc_open`, `popen`, `symlink`, `link`, … | No shelling out from PHP (no `pdftotext`, no `wkhtmltopdf`). PDF generation must be pure PHP (Phase 7). |
+| Enabled extensions | `pdo` + `nd_pdo_mysql`, `mysqlnd`, `curl`, `openssl`, `mbstring`, `intl`, `bcmath`, `gmp`, `json`, `dom`, `xmlreader`/`xmlwriter`, `zip`, `zlib`, `gd`, `imagick`, `fileinfo`, `sqlite3`, `soap`, `sockets`, `opcache`, `igbinary`, `msgpack`, `timezonedb` | Everything the design needs is there: PDO MySQL, cURL for adapters, bcmath for money, intl for formatting, zlib for gzipped raw payloads, gd/imagick for charts in PDFs. |
+| Disabled extensions | `sodium`, `apcu`, `memcache`, `pgsql`, `mongodb`, `swoole` (Redis not offered) | No in-memory cache: use the MySQL cache table (already planned). `sodium` is off: use `password_hash()` with bcrypt by default; Argon2id only if `PASSWORD_ARGON2ID` is defined on the server (check in Phase 2). |
+| `session.cookie_httponly`, `cookie_secure`, `samesite` | Off / Off / None by default | Set them in code (`session_set_cookie_params`), as planned. |
+| `expose_php` | On | Turn off for the WorldSignal site in Phase 9 hardening (changes a hosting setting, so it needs Nike's yes). |
+| `allow_url_fopen` | On | Adapters use cURL anyway. |
+
+### 2.2 Database
+
+| Item | Found |
+|---|---|
+| Existing GTT database | `u950539402_geo_trade_db`, 2 MB used, **3,072 MB maximum per database** |
+| Privileges | full DDL/DML, triggers, events, routines, and `DELETE HISTORY` |
+| Engine / version | **Not shown by the connector.** The `DELETE HISTORY` privilege exists only in MariaDB, so the server is very likely **MariaDB**, not Oracle MySQL. Exact version to read with `SELECT VERSION()` at the start of Phase 1. |
+
+MariaDB affects the design in small ways: `JSON` is an alias for `LONGTEXT` with a `JSON_VALID` check (fine, the design never relies on native JSON indexing); generated columns and unique indexes with NULLs work as planned; window functions need MariaDB 10.2+ (to confirm). The 3 GB per-database cap is the real limit for trade data (see DATABASE.md "Size and retention"): budget about 1.5 GB for `trade_flows` and prune raw payloads.
+
+### 2.3 Access and deployment
+
+| Item | Found |
+|---|---|
+| SSH | **Enabled** on account `u950539402` |
+| Git deployment | GTT uses Hostinger's **GitHub auto-deployment**: repo `nikhilgupta-9/geo-trade-terminal`, branch `main`, target = document root. The settings have both a `branch` and a `source_directory` field. |
+| Composer | Hostinger's Git deployment runs `composer install` when the repository root has a `composer.json` (connector documentation). |
+| Cron jobs | None configured on the account. Minimum interval not visible through the connector (check in hPanel). |
+| Account sharing | ~28 websites on this one hosting account (most are client sites). |
+
+### 2.4 Deployment strategy (proposed, pending Nike's yes)
+
+**Frontend:** React + Vite + Tailwind source in `frontend/`. GitHub Actions runs tests and `vite build`, and writes the output to `public/app/`. The server never runs Node.
+
+**Backend:** PHP 8.3, plain PHP with a small router, PDO, PSR-4 autoload. Runtime dependencies (PHPMailer, later a pure-PHP PDF library) installed by `composer install --no-dev` **in GitHub Actions**, so the deploy is reproducible and does not depend on the server's Composer.
+
+**Delivery:** GitHub Actions pushes the built result (code + `public/app/` + `backend/vendor/`) to a **`deploy` branch** with no `composer.json` at its root. Hostinger's GitHub auto-deployment for the new WorldSignal subdomain tracks `deploy` (the branch field confirmed in 2.3). Merging to `main` therefore never deploys unbuilt code, and production can be pinned to a known `deploy` commit.
+
+**Web root:** Hostinger deploys into the subdomain's `public_html`. A root `.htaccess` sends `/api/*` to `public/index.php`, serves `public/app/` for everything else, and denies `backend/`, `docs/` and dotfiles. `.env` and `storage/` live outside `public_html` in `/home/u950539402/worldsignal-private/`. (Whether `source_directory` can deploy only `public/` is to be tested; the plan does not depend on it.)
+
+**Migrations:** run over SSH with `php backend/bin/migrate.php` (SSH is on). Never on page load.
+
+**Cron:** one entry every 5 minutes (or the hPanel minimum) running `backend/bin/scheduler.php` with the PHP 8.3 CLI binary (the server's PHP lives under `/opt/alt/php83/`; the exact CLI path is confirmed when the cron entry is created).
+
+**Environments:** a staging subdomain + its own database from Phase 1; production only in Phase 9.
+
+## 3. Roadmap (Nike's phases)
+
+Each phase ends with its deliverable demonstrated on staging and Nike's approval.
+
+| Phase | Scope | Deliverable | Notes from the architecture | Size |
 |---|---|---|---|---|
-| **0. Foundation** | A deployable, secure skeleton on Hostinger | repo layout; `public/index.php` router; Request/Response; central error handler; env loader; PDO; CLI migrations; logger; `scheduler.php` with lock + time budget + checkpoint helper; rate limiter; security headers; PHPUnit + Vitest + GitHub Actions CI; deploy branch build; staging subdomain; React shell with Tailwind, routing, API client | CI green; staging serves `/api/v1/health` and the SPA shell; cron run logged in `ingestion_runs` with a no-op job; hPanel limits recorded (U1–U5) | M |
-| **1. Accounts, workspaces, catalog, countries** | Users can sign up, create a company and define products with HS codes | auth (register, verify, login, reset), companies/members/roles, CSRF, company scope; country master + crosswalks seeded from provider reference lists; HS2017/HS2022 codes + correspondences; products + HS mappings with confirm step; PHPMailer email outbox job | cross-company access tests pass; a user maps a product to HS6 codes and sees parents/children | M |
-| **2. Trade statistics + market opportunity v1** | Answer "which markets import my product, growing, from whom" with sources | Comtrade adapter + annual job (checkpointed, budgeted); validation rules; `market_metrics` + opportunity score v1 (without tariff/risk inputs); World Bank country context; Market Explorer page (table + Recharts trends + top suppliers + source/period panel); 3-market comparison (trade side); admin ingestion runs + validation issues screens | adapter tested against the real API from the server and against recorded fixtures; one real HS6 code end-to-end with numbers checked by hand against the Comtrade website | L |
-| **3. Market access and tariffs** | Show the tariff and barriers an exporter faces | tariff adapter for the cleared source (D3); agreements; curated measures with admin UI; tariff input added to the score; comparison shows tariffs | rates checked by hand for 3 markets × 3 codes against the official source | M |
-| **4. Geopolitical events + geographic exposure** | Show relevant developments and route exposure | GDELT adapter + jobs, clustering, claim status, admin review; chokepoints, ports, curated routes; MapLibre map with layers; exposure per market; risk input added to the score | events appear for a watched chokepoint within one cron cycle; no event shown as verified without review | L |
-| **5. Reports + AI research assistant** | Shareable, source-backed reports and Q&A | report builder job with frozen snapshot, evidence list, assumptions and limitations; download through authorized endpoint; Gemini adapter with evidence packs, schema output, validator; assistant UI with the five sections | validator test suite (invented numbers and unknown ids are rejected); a 3-market report reviewed by hand | L |
-| **6. Watchlists and alerts** | Notify users when something changes | watchlists, rules (new data, tariff change, measure, event at chokepoint), in-app alerts, email digests; WhatsApp Cloud API later | alert fired once (dedupe) for a staged change | M |
-| **7. Admin data-quality dashboard (complete)** | Operate the data safely | source status, freshness per dataset, coverage gaps, AI usage/cost, user management | admin can see and act on every failed run | S–M |
-| Later | Billing, WhatsApp, India import-duty layer from GTT, monthly Comtrade data, more sources | | | |
+| **0. Existing environment audit** | Hostinger PHP/MySQL versions and extensions; repo and folder structure; frontend/backend deployment strategy; architecture and development documents | Architecture approved, no application features | Done in this PR except the DB engine version, the cron minimum interval and the `PASSWORD_ARGON2ID` check, which need SSH or hPanel and move to the start of Phase 1 | S |
+| **1. Project foundation** | React + Vite + Tailwind; PHP API router and PDO; environment config; standard API response format; error handling and logging | React frontend talks to the PHP API | Also: repo layout, CI (tests + build), `deploy` branch, staging subdomain + DB, CLI migration runner, `scheduler.php` skeleton with lock + time budget, security headers, `/api/v1/health` | M |
+| **2. Database and authentication** | migrations and seed data; register/login/logout; password hashing; secure sessions; company workspace and roles; protected API middleware | A user can securely create and access a workspace | CSRF tokens, rate limits on auth, email verification + reset via PHPMailer outbox, cross-company access tests | M |
+| **3. Product and HS code module** | product CRUD; HS master data; HS versions and hierarchy; product-to-HS mapping; country master | Exporter can create a product profile | HS2017 + HS2022 with correspondences; country crosswalk seeded from provider reference lists; mapping needs user confirmation | M |
+| **4. Trade data integration** | UN Comtrade adapter; validation and normalisation; quota management; caching and MySQL upsert; ingestion logs and retries | Real, source-attributed trade statistics in the dashboard | Raw payload storage, checkpoints, NULL-not-zero, nomenclature kept per row; first real API test from the server | L |
+| **5. Market Opportunity Explorer** | import demand and growth; major suppliers; market size and competition; country comparison; charts and tables | Exporter can investigate destination markets | Recharts; opportunity score v1 without tariff and risk inputs (shown as excluded); World Bank context | M |
+| **6. Market access and geopolitical intelligence** | tariff integration; agreements and restriction records; GDELT discovery; official-source verification workflow; event classification and impact review | Market barriers and country events visible with evidence | Tariffs need the licence route cleared first (D3); measures curated with source URL; events start as "reported" | L |
+| **7. Geographic exposure and reports** | country map and layers; ports and chokepoints; three-market comparison report; citations and confidence labels; PDF generation | Complete export intelligence report | MapLibre + tile provider (D6); curated routes labelled as assumptions; pure-PHP PDF (shell is disabled) | L |
+| **8. AI, alerts and admin** | Gemini summaries from verified data; PHPMailer notifications; optional WhatsApp; watchlists and preferences; admin data review and ingestion monitoring | Users can monitor selected products and markets | Evidence packs + output validator; Gemini paid tier (D5) | L |
+| **9. Production deployment and pilot** | security audit; backup and restore test; production deploy; real exporter testing; fixes and performance | MVP ready for 3–5 pilot exporters | `expose_php` off, final headers, DPDP privacy notice | M |
 
-Admin visibility of ingestion starts in Phase 2, not at the end.
+### 3.1 Where this differs from the first draft of this plan
 
-## 3. Recommended first milestone
+| Topic | First draft (earlier today) | Now, following Nike's roadmap | Recommendation |
+|---|---|---|---|
+| First milestone | Foundation + thin slices of auth, catalog and Comtrade bundled together | Separate Phases 1, 2, 3 and 4, each approved on its own | Follow Nike's phases: smaller approvals, same end point. |
+| Admin ingestion screens | Started together with the Comtrade work | Admin monitoring in Phase 8 | Keep a **minimal** read-only ingestion log page in Phase 4, because checking that real trade numbers loaded correctly needs it. The full admin dashboard stays in Phase 8. |
+| Tariffs | Own phase right after trade data | Together with GDELT in Phase 6 | Fine. Send the WTO/WITS licence emails now so Phase 6 is not blocked. |
+| Geographic exposure | Together with events | Together with reports in Phase 7 | Fine. |
+| AI | Together with reports | After reports, in Phase 8 | Better: reports are built from data first, AI summaries are added on top. |
+| Staging | From the first phase | Production deploy in Phase 9 | Same: staging from Phase 1, production only in Phase 9. |
 
-**Milestone 1 = Phase 0 + a thin slice of Phase 1 and 2, on staging only:**
+## 4. Recommended next step
 
-> "Sign in, add one product with a confirmed HS6 code, and see a Market Explorer table of the top importing countries for that code (latest 5 years from UN Comtrade), with growth, top suppliers, India's share where reported, and a sources-and-periods panel. Every number traceable to a stored raw payload; missing years shown as missing."
+**Approve Phase 0 and start Phase 1 (Project foundation) on staging.**
 
-Why this first:
-- It is the core commercial question ("which markets should I investigate?") and can be demonstrated to real exporters.
-- Its data source (Comtrade Basic key) is free and its licence allows derived indicators in a paid product; it does not depend on the unresolved WTO permission.
-- It proves every hard platform piece early: shared-hosting cron with checkpoints, provenance, validation, company isolation, CI and deploy.
-- It avoids the two riskiest parts (AI and news) until the data foundation is trustworthy.
+Phase 1 objective: a React + Vite + Tailwind app on a staging subdomain that calls `GET /api/v1/health` and one sample endpoint on the PHP router and shows the standard JSON response, with central error handling, logging to private storage, CLI migrations and CI. No product features, no external data.
 
-Out of scope for Milestone 1: tariffs, events, maps, reports, AI, alerts, billing.
+Files Phase 1 would create (in a new repo, if D1 is approved): `public/index.php` front controller, `backend/src/Core/*`, `backend/bin/migrate.php`, `backend/bin/scheduler.php`, `backend/tests/*`, `frontend/*` (Vite, Tailwind, API client, layout), `.github/workflows/ci.yml` and `deploy.yml`, `.env.example`, `.htaccess`, `docs/*`.
 
-Before Milestone 1 starts, Nike needs to: decide D1, D2, D7, D10, D12; get a free UN Comtrade Basic key; create the staging subdomain + MySQL database (or approve doing it); confirm SSH access in hPanel.
+What Phase 1 needs from Nike before it starts:
+1. D1: new `worldsignal` repo (recommended) or a folder inside `geo-trade-terminal`.
+2. D12: the staging subdomain name, and a yes for creating that subdomain and its database on the Hostinger account.
+3. D2: confirmation that WorldSignal goes ahead of the CHA duty-alert plan for now.
 
-## 4. Risks
+Not needed until later: UN Comtrade key (Phase 4), tariff licence emails (before Phase 6), map tiles (Phase 7), Gemini paid tier (Phase 8).
+
+## 5. Risks
 
 | # | Risk | Impact | Mitigation |
 |---|---|---|---|
-| R1 | Data licences: WTO tariffs need permission for commercial use; Comtrade raw re-dissemination is capped | Can't show tariffs; legal exposure | Permission requests early (D3); show derived indicators; attribution everywhere; licence fields in `data_sources` |
-| R2 | Shared hosting limits (execution time, memory, cron interval, CPU shared with ~28 sites on the same account) | Jobs time out; client sites slow down | Small batches, time budget, checkpoints, off-peak schedules, measured tuning; move WorldSignal to its own plan if needed |
-| R3 | Trade data lag and gaps (annual data for many countries arrives one to two years late; some never report) | Users see old or partial data | Show period and coverage on every view; mirror estimates labelled; never fill gaps with zero |
-| R4 | HS nomenclature changes (HS2017 → HS2022 → next edition) | Broken time series | Explicit nomenclature ids and correspondences; "approximate" labels |
-| R5 | AI produces wrong or invented content | Trust and liability | Evidence packs, schema output, number/id validator, labels, logs |
-| R6 | GDELT noise and unverified news | False alarms | Claim status, clustering, admin review, "reported" labels |
-| R7 | Database growth on shared MySQL | Slow queries, quota | Scope limited to mapped HS codes; pruning raw payloads; indexes; monitor size |
-| R8 | Placeholder/invented content already published on GTT (example.com sources) | Reputation; conflicts with WorldSignal's own rules | Unpublish or label before any marketing (D9) |
-| R9 | Focus: WorldSignal (exporters, global) vs the confirmed 22 Dec plan (CHA duty alerts + risk layer, calls from 28 Dec) | Two half-built products | Nike chooses the primary product for the next weeks (D2) |
-| R10 | Provider outages or API changes | Stale data | Adapters behind interfaces, circuit breaker, freshness labels, contract tests with recorded fixtures |
-| R11 | Single developer, single hosting account | Bus factor, outages | Docs, CI, backups, staging |
+| R1 | Data licences: WTO tariffs need permission for commercial use; Comtrade raw re-dissemination is capped | Can't show tariffs; legal exposure | Permission requests early (D3); show derived indicators; attribution; licence fields in `data_sources` |
+| R2 | Shared hosting: CPU shared with ~28 sites; 3 GB per database | Jobs slow client sites; trade table outgrows the DB | Small batches, time budget, off-peak schedules; scope trade data to mapped HS codes; prune raw payloads; move WorldSignal to its own plan if it grows |
+| R3 | Trade data lag and gaps | Old or partial data | Period and coverage on every view; mirror estimates labelled; never fill gaps with zero |
+| R4 | HS nomenclature changes | Broken time series | Explicit nomenclature ids and correspondences; "approximate" labels |
+| R5 | AI invents content | Trust and liability | Evidence packs, schema output, number/id validator, labels, logs |
+| R6 | GDELT noise and unverified news | False alarms | Claim status, clustering, verification workflow |
+| R7 | Database engine is probably MariaDB, version unknown | Small SQL differences | Confirm the version first in Phase 1; run CI tests on the same engine |
+| R8 | Placeholder content published on GTT (example.com sources) | Reputation | Unpublish or label (D9) |
+| R9 | Focus: WorldSignal vs the 22 Dec CHA plan | Two half-built products | Nike chooses (D2) |
+| R10 | Provider outages or API changes | Stale data | Adapters behind interfaces, circuit breaker, freshness labels, contract tests |
+| R11 | Single developer, single hosting account | Outages | Docs, CI, backups, staging |
 
-## 5. Unknowns (to confirm)
+## 6. Unknowns (to confirm)
 
-| # | Unknown | How to resolve |
+| # | Unknown | Status / how to resolve |
 |---|---|---|
-| U1 | PHP CLI `max_execution_time`, `memory_limit`, minimum cron interval on this Business plan | read in hPanel / `php -i` over SSH in Phase 0 |
-| U2 | SSH and Composer availability | hPanel → Advanced → SSH |
-| U3 | Whether a subdomain's document root can point to `public/` | hPanel subdomain settings |
-| U4 | Outbound HTTPS from cron to provider hosts | first real job run in Phase 0/2 |
-| U5 | Hostinger MySQL version and limits (JSON functions, generated columns, max DB size) | `SELECT VERSION()` + plan page |
-| U6 | Comtrade Premium price | shop.un.org / subscriptions@un.org |
-| U7 | WTO permission outcome; WITS TRAINS commercial terms | emails (D3) |
-| U8 | GDELT rate limits, DOC API time window today | Phase 4 test |
-| U9 | Target customer and price for WorldSignal (Indian SME exporters? export councils? CHAs?) | Nike + customer calls |
+| U1 | PHP limits | **Resolved:** 300 s default (360 max), 512M default (2048M max), shell functions disabled |
+| U1b | Minimum cron interval; PHP CLI binary path and version | hPanel cron page, start of Phase 1 |
+| U2 | SSH and Composer | **Resolved:** SSH on; Hostinger Git deploy can run Composer, but the plan builds `vendor/` in CI |
+| U3 | Whether the subdomain document root can be `public/`, or `source_directory` deploys only `public/` | Test on staging in Phase 1; the plan works either way |
+| U4 | Outbound HTTPS from cron to provider hosts | First real run, Phase 4 |
+| U5 | DB engine and version | **Partly resolved:** very likely MariaDB (privilege list); `SELECT VERSION()` in Phase 1 |
+| U6 | Comtrade Premium price | shop.un.org, before scaling |
+| U7 | WTO permission; WITS TRAINS commercial terms | Emails (D3) |
+| U8 | GDELT rate limits and time window | Phase 6 test |
+| U9 | Target customer and price | Nike + exporter calls |
 | U10 | Domain/brand availability for "WorldSignal" | Nike |
 
-## 6. Decisions needing Nike's approval
+## 7. Decisions needing Nike's approval
 
-| # | Decision | Recommendation |
-|---|---|---|
-| D1 | New repo `worldsignal` (+ new subdomain + new DB) or grow inside `geo-trade-terminal` | New repo; GTT stays live as the free India duty calculator |
-| D2 | Primary product for the next 4–6 weeks: WorldSignal for exporters, or the CHA duty-alert plan from 22 Dec | Nike's call; building both at once is the main schedule risk |
-| D3 | Tariff source route: ask WTO for commercial permission and/or confirm WITS TRAINS terms; or a paid source | Send both emails now; tariffs show official links only until cleared |
-| D4 | Comtrade tier | Free Basic key for Milestone 1–2; Premium when paying users need more |
-| D5 | Gemini paid tier before any customer data is sent | Yes, paid tier with a monthly budget cap |
-| D6 | Map tiles provider for MapLibre | Decide in Phase 4 after checking terms |
-| D7 | Frontend build in GitHub Actions → `deploy` branch that Hostinger pulls | Yes |
-| D8 | Migrations from CLI over SSH (not on page load) | Yes |
-| D9 | What to do with GTT's seeded reports that cite placeholder sources | Unpublish now; rebuild only from real sources |
-| D10 | Session cookies (not JWT) for the SPA | Sessions |
-| D11 | JavaScript (not TypeScript) for the frontend, per the spec | JavaScript |
-| D12 | Domain/subdomain for WorldSignal and staging | Nike to choose |
-| D13 | PDF generation approach for reports | Decide in Phase 5 (browser print first) |
+| # | Decision | Recommendation | Needed by |
+|---|---|---|---|
+| D1 | New repo `worldsignal` (+ new subdomain + DB) or inside `geo-trade-terminal` | New repo; GTT stays live | Phase 1 |
+| D2 | WorldSignal ahead of the 22 Dec CHA duty-alert plan? | Nike's call | Phase 1 |
+| D3 | Tariff source route (WTO permission, WITS terms, or paid) | Send both emails now | Phase 6 |
+| D4 | Comtrade tier | Free Basic key first | Phase 4 |
+| D5 | Gemini paid tier before customer data | Yes, with a budget cap | Phase 8 |
+| D6 | Map tiles provider | Decide after checking terms | Phase 7 |
+| D7 | Build in GitHub Actions → `deploy` branch | Yes | Phase 1 |
+| D8 | Migrations over SSH, never on page load | Yes | Phase 1 |
+| D9 | GTT's placeholder reports | Unpublish now | Any time |
+| D10 | Session cookies (not JWT) | Sessions | Phase 2 |
+| D11 | JavaScript frontend (no TypeScript) | JavaScript | Phase 1 |
+| D12 | Staging and production subdomain/domain; creating them on Hostinger | Nike to choose | Phase 1 |
+| D13 | PDF library (pure PHP, since shell is disabled) | Decide in Phase 7 | Phase 7 |

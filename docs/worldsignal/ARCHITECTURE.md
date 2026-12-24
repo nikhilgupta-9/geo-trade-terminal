@@ -17,7 +17,7 @@ Repository inspected: `nikhilgupta-9/geo-trade-terminal` (Global Trade Terminal,
 
 | Area | What exists |
 |---|---|
-| Backend | Plain PHP 8.2, `declare(strict_types=1)`, PDO with real prepared statements (`ATTR_EMULATE_PREPARES=false`), no framework, no Composer. |
+| Backend | Plain PHP (README says 8.2+; the server runs 8.3.38), `declare(strict_types=1)`, PDO with real prepared statements (`ATTR_EMULATE_PREPARES=false`), no framework, no Composer. |
 | Database | MySQL/InnoDB, utf8mb4. 5 SQL migrations in `sql/migrations/`, run automatically on every page load by `includes/migrate.php` (tracked in `schema_migrations`). |
 | Frontend | Server-rendered PHP pages + vanilla JS (`assets/js/*`), plus a React 18 + Vite (JavaScript/JSX) calculator in `web/`, built into `app/` and committed. No Tailwind (CDN was removed), no Recharts, no maps. |
 | API | Two styles: `ajax/*.php` (one file per endpoint) and `api/*.php` (JSON, `api/bootstrap.php`). Error shape `{error:{code,message}}`. |
@@ -236,10 +236,10 @@ See [API.md](API.md). Every response has `success`, `data` or `error`, `meta`, a
 |---|---|
 | Domain | New subdomain, for example `app.<worldsignal-domain>` or `worldsignal.nikhilworks.com` (decision D12). Staging subdomain `staging-…` on the same plan. |
 | Document root | Ideally the subdomain's document root points at the repo's `public/` folder. If Hostinger does not allow changing it (unknown U3), the repo deploys into `public_html` and a root `.htaccess` rewrites every request into `public/` and denies `backend/`, `docs/`, `frontend/`, dotfiles; secrets and storage still live outside `public_html`. |
-| Code delivery | Hostinger Git deployment tracking a **`deploy` branch** (not `main`). GitHub Actions runs tests, builds the frontend (`vite build` → `public/app/`) and `composer install --no-dev` (→ `backend/vendor/`), and pushes the result to `deploy`. The server never needs Node or Composer. |
+| Code delivery | Hostinger GitHub auto-deployment (already used by GTT; its settings include a branch field) tracking a **`deploy` branch** (not `main`). GitHub Actions runs tests, builds the frontend (`vite build` → `public/app/`) and `composer install --no-dev` (→ `backend/vendor/`), and pushes the result to `deploy`. The server never needs Node or Composer. |
 | Database | New MySQL database + user for WorldSignal (separate from GTT). Connect via `localhost` from PHP. |
 | Secrets | `/home/<user>/worldsignal-private/.env`, path given by one constant in `public/index.php` / `bin/*`. Never in Git, never in `public_html`. |
-| Migrations | Run by hand over SSH: `php backend/bin/migrate.php`. If SSH is not available (U2), an admin-only, CSRF-protected "apply pending migrations" action with a confirmation step. Never on page load. |
+| Migrations | Run by hand over SSH (SSH is enabled on the account): `php backend/bin/migrate.php`. Never on page load. |
 | Cron | One entry, `*/5 * * * *  /usr/bin/php /home/<user>/…/backend/bin/scheduler.php` (exact PHP binary path and the minimum interval to be confirmed in hPanel, U1). |
 | Logs | Private storage, rotated daily by a small job; admin UI shows recent ingestion errors only. |
 | Backups | Hostinger's own daily backups plus a weekly `mysqldump` of reference + derived tables to private storage (job), kept 4 weeks. |
@@ -258,9 +258,9 @@ No PostgreSQL, Redis, Docker, queues, WebSockets or long-running processes. Inst
 | PDF reports | server-side HTML snapshot stored privately; PDF via the browser's print, or a pure-PHP PDF library later (decision in Phase 5) |
 | Geo data | MySQL `DECIMAL(9,6)` lat/lon + small GeoJSON in JSON columns; spatial queries done in PHP (data volumes are small) |
 
-### 6.3 Known hosting unknowns
+### 6.3 What the Phase 0 audit found
 
-Confirm in hPanel before Phase 0 ends (DEVELOPMENT_PLAN.md, U1–U5): PHP CLI `max_execution_time` and `memory_limit`, minimum cron interval, SSH and Composer availability, whether a subdomain's document root can point to a subfolder, and outbound HTTPS from cron to the provider hosts. Ingestion also shares CPU with about 28 other sites on the same account, so batch sizes start small and are tuned from real run times.
+Checked read-only on 24 Dec 2026 (details in [DEVELOPMENT_PLAN.md §2](DEVELOPMENT_PLAN.md#2-phase-0-audit-results-24-dec-2026)): PHP 8.3.38 on the web side, `max_execution_time` 300 s (plan max 360 s), `memory_limit` 512M (max 2048M), shell functions (`exec`, `proc_open`, …) disabled, `sodium` and `apcu` disabled, SSH enabled, GitHub auto-deployment with a configurable branch, 3 GB per database, and a database server that is very likely MariaDB. Still open: the DB version, the minimum cron interval, the CLI PHP binary path, whether the document root can be `public/`, and outbound HTTPS from cron to the provider hosts. Ingestion shares CPU with about 28 other sites on the same account, so batch sizes start small and are tuned from real run times.
 
 ---
 
@@ -268,7 +268,7 @@ Confirm in hPanel before Phase 0 ends (DEVELOPMENT_PLAN.md, U1–U5): PHP CLI `m
 
 | Requirement | Design |
 |---|---|
-| Password hashing | `password_hash()` with `PASSWORD_ARGON2ID` if the host's PHP has it, else `PASSWORD_BCRYPT` cost 12; `password_needs_rehash()` on login. Minimum length 10, breached-list check not in MVP. |
+| Password hashing | `password_hash()` with `PASSWORD_BCRYPT` cost 12 (the `sodium` extension is disabled on this host; Argon2id is used only if `PASSWORD_ARGON2ID` turns out to be defined); `password_needs_rehash()` on login. Minimum length 10, breached-list check not in MVP. |
 | Authentication | Same-origin SPA with **server-side PHP sessions** in an httpOnly, Secure, SameSite=Lax cookie; session id regenerated on login and privilege change; idle timeout 2 h, absolute 7 days; session files in private storage. No tokens in localStorage. (Decision D10.) |
 | CSRF | Session-bound CSRF token returned by `GET /api/v1/auth/csrf`; SPA sends it as `X-CSRF-Token` on every non-GET request; middleware rejects mismatches with 419. |
 | Email verification and reset | Single-use, hashed tokens with expiry (`user_tokens`); responses never reveal whether an email exists. |

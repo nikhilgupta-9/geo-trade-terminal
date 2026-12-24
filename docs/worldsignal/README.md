@@ -12,8 +12,9 @@ WorldSignal (Global Export & Geopolitical Intelligence) is a proposed SaaS for e
 | 6. Hostinger deployment architecture | [ARCHITECTURE.md §6](ARCHITECTURE.md#6-hostinger-deployment-architecture) |
 | 7. External data-source integration plan | [DATA_SOURCES.md](DATA_SOURCES.md) |
 | 8. Security plan | [ARCHITECTURE.md §8](ARCHITECTURE.md#8-security-plan) |
-| 9. Phased implementation roadmap | [DEVELOPMENT_PLAN.md §2](DEVELOPMENT_PLAN.md#2-phased-roadmap) |
-| 10. Risks, unknowns and decisions | [DEVELOPMENT_PLAN.md §4–6](DEVELOPMENT_PLAN.md#4-risks) |
-| Recommended first milestone | [DEVELOPMENT_PLAN.md §3](DEVELOPMENT_PLAN.md#3-recommended-first-milestone) |
+| 9. Phased implementation roadmap | [DEVELOPMENT_PLAN.md §3](DEVELOPMENT_PLAN.md#3-roadmap-nikes-phases) |
+| 10. Risks, unknowns and decisions | [DEVELOPMENT_PLAN.md §5–7](DEVELOPMENT_PLAN.md#5-risks) |
+| Phase 0 audit results (Hostinger) | [DEVELOPMENT_PLAN.md §2](DEVELOPMENT_PLAN.md#2-phase-0-audit-results-24-dec-2026) |
+| Recommended next step | [DEVELOPMENT_PLAN.md §4](DEVELOPMENT_PLAN.md#4-recommended-next-step) |
 
 If WorldSignal moves to its own repository (decision D1), these files move to its `docs/` folder.

@@ -18,6 +18,9 @@ final class Route
     /** @var list<string> */
     private readonly array $paramNames;
 
+    /** @var list<\WorldSignal\Middleware\Middleware|class-string> */
+    private array $middleware = [];
+
     /** @param callable|array{0: class-string, 1: string} $handler */
     public function __construct(
         public readonly string $method,
@@ -74,6 +77,26 @@ final class Route
         }
 
         return ['#^' . $regex . '$#', $names];
+    }
+
+    /**
+     * Middleware that runs only for this route, after the global chain, outermost first.
+     *
+     * @param \WorldSignal\Middleware\Middleware|class-string ...$middleware
+     */
+    public function middleware(object|string ...$middleware): self
+    {
+        foreach ($middleware as $m) {
+            $this->middleware[] = $m;
+        }
+
+        return $this;
+    }
+
+    /** @return list<\WorldSignal\Middleware\Middleware|class-string> */
+    public function middlewareList(): array
+    {
+        return $this->middleware;
     }
 
     /** @return array<string, string>|null route params when the path matches */

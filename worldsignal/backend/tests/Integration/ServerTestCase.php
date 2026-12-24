@@ -118,6 +118,12 @@ abstract class ServerTestCase extends TestCase
         ];
     }
 
+    /** @return array<string, string>|null */
+    public static function databaseEnvForTests(): ?array
+    {
+        return self::testDatabaseEnv();
+    }
+
     private static function freePort(): int
     {
         $socket = stream_socket_server('tcp://127.0.0.1:0');

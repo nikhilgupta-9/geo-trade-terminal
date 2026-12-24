@@ -55,8 +55,19 @@ final class App
     {
         $core = function (Request $request): JsonResponse {
             [$route, $params] = $this->router->match($request->method(), $request->path());
+            $handler = fn (Request $r): JsonResponse => $this->invoke($route->handler, $r);
 
-            return $this->invoke($route->handler, $request->withRouteParams($params));
+            // Route middleware (auth, CSRF, company scope, roles) wraps the handler.
+            foreach (array_reverse($route->middlewareList()) as $m) {
+                $middleware = is_string($m) ? $this->container->get($m) : $m;
+                if (! $middleware instanceof Middleware) {
+                    throw new RuntimeException('Route middleware must implement Middleware.');
+                }
+                $next = $handler;
+                $handler = static fn (Request $r): JsonResponse => $middleware->process($r, $next);
+            }
+
+            return $handler($request->withRouteParams($params));
         };
 
         $pipeline = array_reduce(

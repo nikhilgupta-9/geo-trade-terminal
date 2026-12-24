@@ -15,6 +15,9 @@ final class Router
 
     private string $prefix = '';
 
+    /** @var list<\WorldSignal\Middleware\Middleware|class-string> */
+    private array $groupMiddleware = [];
+
     public function get(string $pattern, callable|array $handler, ?string $name = null): Route
     {
         return $this->add('GET', $pattern, $handler, $name);
@@ -43,20 +46,31 @@ final class Router
     public function add(string $method, string $pattern, callable|array $handler, ?string $name = null): Route
     {
         $route = new Route(strtoupper($method), Request::normalisePath($this->prefix . '/' . ltrim($pattern, '/')), $handler, $name);
+        if ($this->groupMiddleware !== []) {
+            $route->middleware(...$this->groupMiddleware);
+        }
         $this->routes[] = $route;
 
         return $route;
     }
 
-    /** Registers the routes added inside $define under a common path prefix. */
-    public function group(string $prefix, callable $define): void
+    /**
+     * Registers the routes added inside $define under a common path prefix and,
+     * optionally, common middleware (added before any route-specific middleware).
+     *
+     * @param list<\WorldSignal\Middleware\Middleware|class-string> $middleware
+     */
+    public function group(string $prefix, callable $define, array $middleware = []): void
     {
-        $previous = $this->prefix;
-        $this->prefix = rtrim($previous . '/' . trim($prefix, '/'), '/');
+        $previousPrefix = $this->prefix;
+        $previousMiddleware = $this->groupMiddleware;
+        $this->prefix = rtrim($previousPrefix . '/' . trim($prefix, '/'), '/');
+        $this->groupMiddleware = array_merge($previousMiddleware, $middleware);
         try {
             $define($this);
         } finally {
-            $this->prefix = $previous;
+            $this->prefix = $previousPrefix;
+            $this->groupMiddleware = $previousMiddleware;
         }
     }
 

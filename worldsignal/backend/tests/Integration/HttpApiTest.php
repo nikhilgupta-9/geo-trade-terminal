@@ -37,6 +37,7 @@ final class HttpApiTest extends ServerTestCase
     {
         $this->startServer([
             'APP_ENV' => 'staging',
+            'APP_URL' => 'https://staging.worldsignal.test',
             'DB_HOST' => '127.0.0.1',
             'DB_PORT' => '1',
             'DB_DATABASE' => 'nothing_here',

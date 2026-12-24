@@ -25,11 +25,18 @@ Facts used here were read from the Hostinger account on 24 Dec 2026 (read-only):
 4. **Code** (pick one, both keep `.env` outside the web root):
    - **A. Document root = `public/`** (preferred, if hPanel lets the subdomain point at a subfolder): deploy the repo next to `public_html` and point the subdomain at its `public/` folder.
    - **B. Whole repository in `public_html`** (Hostinger Git deployment default): copy `deploy/public_html.htaccess` to `public_html/.htaccess`. It sends every request into `public/`, and blocks `backend/`, `docs/`, `deploy/`, dotfiles and config files.
-5. **Tell PHP where `.env` is**: add to the `.htaccess` that serves the site
+5. **Create the tables** over SSH (SSH is enabled on the account):
+   ```
+   cd ~/domains/<staging-domain>/public_html
+   WORLDSIGNAL_ENV_FILE=/home/u950539402/worldsignal-private/.env php backend/bin/migrate.php status
+   WORLDSIGNAL_ENV_FILE=/home/u950539402/worldsignal-private/.env php backend/bin/migrate.php
+   ```
+   Use the PHP 8.3 CLI binary if `php` is a different version. Never run `bin/seed.php` on staging or production; it refuses anyway.
+6. **Tell PHP where `.env` is**: add to the `.htaccess` that serves the site
    ```
    SetEnv WORLDSIGNAL_ENV_FILE /home/u950539402/worldsignal-private/.env
    ```
-6. **Check**: `https://<staging>/api/v1/health` → `{"success":true,"data":{"status":"ok","checks":{"database":"ok"}…}}` and `https://<staging>/` opens the app, which shows "Reachable" and "Connected". Then confirm that `https://<staging>/backend/composer.json` and `https://<staging>/.env` both return 403 or 404.
+7. **Check**: `https://<staging>/api/v1/health` → `{"success":true,"data":{"status":"ok","checks":{"database":"ok"}…}}` and `https://<staging>/` opens the app, which shows "Reachable" and "Connected". Then confirm that `https://<staging>/backend/composer.json` and `https://<staging>/.env` both return 403 or 404.
 
 ## 3. How code gets there (from Phase 1 approval on)
 
@@ -51,11 +58,14 @@ Until WorldSignal moves to its own repository, **this folder must not be served 
 |---|---|
 | `APP_ENV` | `staging` / `production` |
 | `APP_DEBUG` | `false` (the app refuses to boot with `true` on staging/production) |
+| `APP_URL` | the site's own origin, e.g. `https://staging-worldsignal.nikhilworks.com` (cross-site POSTs are blocked against it) |
+| `SESSION_SECURE_COOKIE` | `true` (refused otherwise on staging/production) |
+| `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_HOURS` | 120 / 168 unless Nike decides otherwise |
 | PHP version | 8.3 (8.2 minimum) |
 | HTTPS | on; the API sends HSTS on staging and production |
 | `expose_php` | off (Phase 9, hosting setting) |
 | Logs | `storage/logs/app-YYYY-MM-DD.log`, JSON lines, outside the web root |
 
-## 5. Not in Phase 1
+## 5. Not in place yet
 
-Database migrations and seed data (Phase 2), cron jobs and the scheduler (Phase 4), email (Phase 2/8). Their deployment steps are added in those phases.
+Cron jobs and the scheduler (Phase 4) and outgoing email (planned with PHPMailer) are not in place yet. A daily clean-up of old sessions and rate-limit rows (`SessionRepository::prune`, `RateLimiter::prune`) will run from that scheduler; until then the tables only grow slowly (one row per sign-in).

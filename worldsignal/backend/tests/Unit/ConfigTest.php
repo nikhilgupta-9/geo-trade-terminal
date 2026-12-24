@@ -13,7 +13,7 @@ final class ConfigTest extends TestCase
 {
     public function testDefaultsAreSafe(): void
     {
-        $config = Config::fromEnv(new Env([]), '/srv/storage');
+        $config = Config::fromEnv(new Env(['APP_URL' => 'https://app.example.test']), '/srv/storage');
 
         self::assertSame('production', $config->appEnv);
         self::assertFalse($config->appDebug);
@@ -26,7 +26,7 @@ final class ConfigTest extends TestCase
     {
         foreach (['staging', 'production'] as $env) {
             try {
-                Config::fromEnv(new Env(['APP_ENV' => $env, 'APP_DEBUG' => 'true']), '/tmp');
+                Config::fromEnv(new Env(['APP_ENV' => $env, 'APP_DEBUG' => 'true', 'APP_URL' => 'https://a.test']), '/tmp');
                 self::fail("Debug should be refused for {$env}");
             } catch (RuntimeException $e) {
                 self::assertStringContainsString('APP_DEBUG', $e->getMessage());
@@ -38,7 +38,7 @@ final class ConfigTest extends TestCase
 
     public function testRejectsUnknownEnvironmentLevelAndTimezone(): void
     {
-        foreach ([['APP_ENV' => 'dev'], ['LOG_LEVEL' => 'loud'], ['APP_TIMEZONE' => 'Mars/Base']] as $values) {
+        foreach ([['APP_ENV' => 'dev'], ['APP_ENV' => 'local', 'LOG_LEVEL' => 'loud'], ['APP_ENV' => 'local', 'APP_TIMEZONE' => 'Mars/Base']] as $values) {
             try {
                 Config::fromEnv(new Env($values), '/tmp');
                 self::fail('Expected rejection for ' . json_encode($values));
@@ -50,13 +50,29 @@ final class ConfigTest extends TestCase
 
     public function testBasePathIsNormalised(): void
     {
-        self::assertSame('/worldsignal', Config::fromEnv(new Env(['APP_BASE_PATH' => 'worldsignal/']), '/tmp')->appBasePath);
-        self::assertSame('', Config::fromEnv(new Env(['APP_BASE_PATH' => '/']), '/tmp')->appBasePath);
+        self::assertSame('/worldsignal', Config::fromEnv(new Env(['APP_ENV' => 'local', 'APP_BASE_PATH' => 'worldsignal/']), '/tmp')->appBasePath);
+        self::assertSame('', Config::fromEnv(new Env(['APP_ENV' => 'local', 'APP_BASE_PATH' => '/']), '/tmp')->appBasePath);
+    }
+
+    public function testStagingAndProductionNeedAppUrlAndSecureCookies(): void
+    {
+        foreach ([['APP_ENV' => 'production'], ['APP_ENV' => 'staging', 'APP_URL' => 'https://s.test', 'SESSION_SECURE_COOKIE' => 'false'], ['APP_ENV' => 'local', 'APP_URL' => 'https://s.test/path']] as $values) {
+            try {
+                Config::fromEnv(new Env($values), '/tmp');
+                self::fail('accepted ' . json_encode($values));
+            } catch (RuntimeException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $staging = Config::fromEnv(new Env(['APP_ENV' => 'staging', 'APP_URL' => 'https://s.test']), '/tmp');
+        self::assertTrue($staging->sessionSecureCookie);
+        self::assertFalse(Config::fromEnv(new Env(['APP_ENV' => 'local']), '/tmp')->sessionSecureCookie);
     }
 
     public function testDatabaseSettings(): void
     {
         $config = Config::fromEnv(new Env([
+            'APP_ENV' => 'local',
             'DB_HOST' => 'localhost', 'DB_PORT' => '3307', 'DB_DATABASE' => 'u1_ws', 'DB_USERNAME' => 'u1_ws', 'DB_PASSWORD' => 'x',
         ]), '/tmp');
 

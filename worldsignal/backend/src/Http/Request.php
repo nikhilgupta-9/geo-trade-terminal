@@ -91,6 +91,27 @@ final class Request
         return $this->path;
     }
 
+    public function cookie(string $name): ?string
+    {
+        $header = $this->header('cookie');
+        if ($header === null || $header === '') {
+            return null;
+        }
+        foreach (explode(';', $header) as $pair) {
+            $parts = explode('=', trim($pair), 2);
+            if (count($parts) === 2 && $parts[0] === $name) {
+                return rawurldecode($parts[1]);
+            }
+        }
+
+        return null;
+    }
+
+    public function userAgent(): string
+    {
+        return mb_substr($this->header('user-agent', '') ?? '', 0, 255);
+    }
+
     public function header(string $name, ?string $default = null): ?string
     {
         return $this->headers[strtolower($name)] ?? $default;

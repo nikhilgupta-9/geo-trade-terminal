@@ -32,7 +32,7 @@ $csrfToken = csrf_token();
   </header>
 
   <div class="gt-page">
-    <div id="gt-admin-report-detail" class="gt-loading">Loading…</div>
+    <div id="gt-admin-report-detail"><div class="gt-loading">Loading…</div></div>
   </div>
 
   <script src="<?= htmlspecialchars(asset_url('/assets/js/admin.js')) ?>"></script>

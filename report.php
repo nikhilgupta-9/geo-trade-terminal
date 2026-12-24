@@ -34,7 +34,7 @@ try {
   </header>
 
   <div class="gt-page gt-page--wide">
-    <div id="gt-report-detail" class="gt-loading">Loading the report…</div>
+    <div id="gt-report-detail"><div class="gt-loading">Loading the report…</div></div>
   </div>
 
   <script src="<?= htmlspecialchars(asset_url('assets/js/public.js')) ?>"></script>

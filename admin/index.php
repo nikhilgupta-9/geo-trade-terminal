@@ -43,7 +43,7 @@ $csrfToken = csrf_token();
       <div class="gt-tab" data-tab="all-events">All Events</div>
     </div>
 
-    <div id="gt-admin-content" class="gt-loading">Loading…</div>
+    <div id="gt-admin-content"><div class="gt-loading">Loading…</div></div>
   </div>
 
   <script src="<?= htmlspecialchars(asset_url('/assets/js/admin.js')) ?>"></script>

@@ -1,0 +1,8 @@
+.env
+storage/
+backend/vendor/
+backend/.phpunit.cache/
+frontend/node_modules/
+frontend/coverage/
+public/app/
+*.log

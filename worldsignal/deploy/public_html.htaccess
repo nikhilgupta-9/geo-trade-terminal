@@ -1,0 +1,20 @@
+# Copy this to public_html/.htaccess ONLY when the whole repository is deployed
+# into public_html (Hostinger Git deployment) and the document root cannot be
+# pointed at public/. It sends every request into public/ and blocks the rest.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block everything that is not meant for the web.
+    RewriteRule ^(backend|frontend|docs|deploy|storage|node_modules|vendor)(/|$) - [F,L]
+    RewriteRule (^|/)\. - [F,L]
+    RewriteRule \.(md|json|lock|xml|dist|sh|yml|yaml|env)$ - [F,L]
+
+    # Everything else is served from public/.
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# The .env file lives outside public_html; tell PHP where it is.
+# SetEnv WORLDSIGNAL_ENV_FILE /home/<hosting-user>/worldsignal-private/.env

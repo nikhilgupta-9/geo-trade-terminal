@@ -2,34 +2,32 @@
 
 declare(strict_types=1);
 
+// Autocomplete for the [F5] calculator tab of the terminal. Kept for the
+// current index.php; new code should use api/hs.php, which this now shares
+// its search with (all chapters, code prefix or description words).
+
 require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/../includes/tariff_repository.php';
 
 try {
     require_once __DIR__ . '/../config/database.php';
     $pdo = db();
 
-    $q = trim((string) ($_GET['q'] ?? ''));
+    $q = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 80);
+    $rows = $q === '' ? [] : tariff_search($pdo, $q, null, 20);
 
-    $sql = "SELECT h.id, h.code, h.chapter, h.description,
-                   COALESCE(d.bcd_rate, 10.00) as bcd_rate,
-                   COALESCE(d.sws_rate, 10.00) as sws_rate,
-                   COALESCE(d.igst_rate, 18.00) as igst_rate,
-                   COALESCE(d.aidc_rate, 0.00) as aidc_rate
-            FROM hs_codes h
-            LEFT JOIN duty_rates d ON d.hs_code_id = h.id AND d.status = 'active'";
-
-    if ($q !== '') {
-        $sql .= " WHERE h.code LIKE :q OR h.description LIKE :q OR h.chapter = :chapter";
-        $stmt = $pdo->prepare($sql . " ORDER BY h.code ASC LIMIT 20");
-        $stmt->execute([
-            'q' => "%{$q}%",
-            'chapter' => is_numeric($q) ? (int) $q : 0,
-        ]);
-    } else {
-        $stmt = $pdo->query($sql . " ORDER BY h.code ASC LIMIT 20");
-    }
-
-    $results = $stmt->fetchAll();
+    // Same field names the old front-end reads. IGST falls back to 18
+    // only for display in that form, where the user can change it.
+    $results = array_map(static fn (array $r) => [
+        'code' => $r['code'],
+        'chapter' => $r['chapter'],
+        'description' => $r['description_path'],
+        'bcd_rate' => $r['rates']['bcd'] ?? 10.0,
+        'sws_rate' => $r['rates']['sws'] ?? 10.0,
+        'igst_rate' => $r['rates']['igst'] ?? 18.0,
+        'igst_verified' => $r['rates']['igst_verified'] ?? false,
+        'aidc_rate' => $r['rates']['aidc'] ?? 0.0,
+    ], $rows);
 
     json_response([
         'status' => 'ok',
@@ -37,5 +35,6 @@ try {
         'data' => $results,
     ]);
 } catch (Throwable $e) {
-    json_error('HS Code search failed: ' . $e->getMessage(), 500, 'SEARCH_FAILED');
+    error_log('hs_codes: ' . $e->getMessage());
+    json_error('HS Code search failed.', 500, 'SEARCH_FAILED');
 }

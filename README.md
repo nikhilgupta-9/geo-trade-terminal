@@ -52,6 +52,12 @@ $$\text{IGST} = (\text{CIF} + \text{BCD} + \text{SWS} + \text{AIDC}) \times \tex
 ### [F6] System Admin & Editorial Review
 * Session-secured backend review queue (`/admin/index.php`) to approve, request changes, or reject incoming reports.
 
+### [F7] Full Customs Tariff and mobile calculator (week 1, Dec 2026)
+* **All 98 chapters**: `jobs/import_cbic_tariff.php` loads every 8-digit tariff item from CBIC's chapter files into `hs_codes` / `duty_rates`, repeatably, with rate history and a `tariff_imports` audit log. See `jobs/README.md`.
+* **JSON API**: `api/hs.php` (search by code or words, browse by chapter), `api/chapters.php`, `api/calc.php` (landed cost).
+* **Mobile calculator**: React + Vite source in `web/`, built into `app/` and served at `/app/`.
+* **Tests**: `sh tests/run.sh` (plain PHP, no Composer).
+
 ---
 
 ## 2. Directory Structure
